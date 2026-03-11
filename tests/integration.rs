@@ -30,6 +30,11 @@ fn normalize_simple() {
 }
 
 #[test]
+fn normalize_collapses_internal_whitespace() {
+    assert_eq!(normalize(" Hello\tWorld   Rust "), "helloworldrust");
+}
+
+#[test]
 fn averages_only_positive() {
     let nums = [-5, 5, 15];
     // Ожидается (5 + 15) / 2 = 10, но текущая реализация делит на все элементы.
