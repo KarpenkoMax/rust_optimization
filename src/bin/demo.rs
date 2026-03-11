@@ -1,6 +1,9 @@
-use broken_app::{algo, leak_buffer, normalize, sum_even};
+use broken_app::{algo, average_positive, leak_buffer, normalize, sum_even};
 
 fn main() {
+    let nums = [-5, 5, 15];
+    println!("avg positive: {}", (average_positive(&nums)));
+
     let nums = [1, 2, 3, 4];
     println!("sum_even: {}", sum_even(&nums));
 
