@@ -81,6 +81,23 @@
 - Инструментальное подтверждение устранения утечки: `cargo +nightly miri test`
 - Статус: исправлено
 
+### Исправление 6: data race в `concurrency`
+
+- Файл: `src/concurrency.rs`
+- Симптом: `ThreadSanitizer` сообщал `data race`, а обычные тесты на concurrency могли возвращать неверные значения
+- Как подтверждено:
+  - `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu race_increment -- --nocapture`
+  - `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu reset_counter_resets_shared_state -- --nocapture`
+  - `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu read_after_sleep_observes_counter_value -- --nocapture`
+- Причина: общий глобальный счетчик использовался из нескольких потоков без корректной синхронизации
+- Исправление: `static mut COUNTER: u64` заменен на `static COUNTER: AtomicU64`, доступ переписан через `load/store/fetch_add` с `Ordering::SeqCst`, лишний `unsafe` убран
+- Регрессионное покрытие:
+  - `race_increment_is_correct`
+  - `reset_counter_resets_shared_state`
+  - `read_after_sleep_observes_counter_value`
+- Примечание по запуску тестов: concurrency-тесты помечены `#[ignore]`, потому что используют общий глобальный счетчик и предназначены для ручных прогонов / sanitizer-проверок
+- Статус: исправлено
+
 ## 4. Проверки после исправлений
 
 ### После исправления `sum_even`
@@ -97,6 +114,28 @@
   - результат: прогон больше не падает на `sum_even`
   - вывод: дефект в `sum_even` устранен, дальнейшую проверку утечек нужно повторять уже после следующих фиксов
 
+### После исправления `concurrency`
+
+- `cargo test -- --test-threads=1`
+  - результат: `ok`
+  - вывод: все тесты проходят, если исключить параллельное наложение тестов на общий глобальный счетчик
+
+- `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu race_increment -- --ignored --nocapture`
+  - результат: `ok`
+  - вывод: `TSan` больше не сообщает `data race` для `race_increment`
+
+- `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu reset_counter_resets_shared_state -- --ignored --nocapture`
+  - результат: `ok`
+  - вывод: `TSan` не сообщает ошибок для сценария со сбросом счетчика
+
+- `RUSTFLAGS="-Zsanitizer=thread" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu read_after_sleep_observes_counter_value -- --ignored --nocapture`
+  - результат: `ok`
+  - вывод: `TSan` не сообщает ошибок для чтения значения после инкремента
+
+- `RUSTFLAGS="-Zsanitizer=address" cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu detects_use_after_free -- --nocapture`
+  - результат: `ok`
+  - вывод: `ASan` не воспроизводит ошибку памяти после фикса `use_after_free`
+
 ## 5. Текущий статус
 
 - `average_positive`: исправлено
@@ -104,5 +143,9 @@
 - `use_after_free`: исправлено
 - `normalize`: исправлено
 - `leak_buffer`: исправлено
-- `cargo check`: проходит без warning'ов
-- `cargo +nightly miri test`: использовать как основную проверку на утечки и UB в текущем состоянии
+- `concurrency`: исправлено
+- `cargo check`: проходит
+- `cargo test -- --test-threads=1`: проходит
+- `cargo +nightly miri test`: проходит
+- `TSan` на ключевых concurrency-тестах: проходит
+- `ASan` на `detects_use_after_free`: проходит

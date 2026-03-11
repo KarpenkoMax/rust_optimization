@@ -1,4 +1,4 @@
-use broken_app::{algo, leak_buffer, normalize, sum_even, use_after_free};
+use broken_app::{algo, concurrency, leak_buffer, normalize, sum_even, use_after_free};
 
 #[test]
 fn sums_even_numbers() {
@@ -44,4 +44,28 @@ fn averages_only_positive() {
 #[test]
 fn detects_use_after_free() {
     assert_eq!(unsafe { use_after_free() }, 84);
+}
+
+#[test]
+#[ignore = "run manually; uses shared global counter and is primarily intended for TSan checks"]
+fn race_increment_is_correct() {
+    let total = concurrency::race_increment(1_000, 4);
+    assert_eq!(total, 4_000);
+}
+
+#[test]
+#[ignore = "run manually; uses shared global counter and is primarily intended for TSan checks"]
+fn reset_counter_resets_shared_state() {
+    let _ = concurrency::race_increment(10, 2);
+    concurrency::reset_counter();
+    assert_eq!(concurrency::read_after_sleep(), 0);
+}
+
+#[test]
+#[ignore = "run manually; uses shared global counter and is primarily intended for TSan checks"]
+fn read_after_sleep_observes_counter_value() {
+    concurrency::reset_counter();
+    let total = concurrency::race_increment(25, 4);
+    assert_eq!(total, 100);
+    assert_eq!(concurrency::read_after_sleep(), 100);
 }
