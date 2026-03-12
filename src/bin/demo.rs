@@ -13,9 +13,10 @@ fn main() {
     let text = " Hello World ";
     println!("normalize: {}", normalize(text));
 
-    let fib = algo::slow_fib(20);
-    println!("fib(20): {}", fib);
+    let fib = algo::slow_fib(38);
+    println!("fib(38): {}", fib);
 
-    let uniq = algo::slow_dedup(&[1, 2, 2, 3, 1, 4, 4]);
+    let dedup_data: Vec<u64> = (0..10_000).flat_map(|n| [n, n]).collect();
+    let uniq = algo::slow_dedup(&dedup_data);
     println!("dedup: {:?}", uniq);
 }
