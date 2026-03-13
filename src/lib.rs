@@ -54,22 +54,34 @@ pub fn normalize(input: &str) -> String {
 /// Логическая ошибка: усредняет по всем элементам, хотя требуется учитывать
 /// только положительные. Деление на длину среза даёт неверный результат.
 /// FIXED
+///
+/// пока закомментировано для бенчмарка: эта имплементация должна быть эффективнее
+/// примера из reference-app
+// pub fn average_positive(values: &[i64]) -> f64 {
+//     let mut sum: i64 = 0;
+//     let mut count: usize = 0;
+
+//     for &value in values {
+//         if value > 0 {
+//             sum += value;
+//             count += 1;
+//         }
+//     }
+
+//     if count == 0 {
+//         0.0
+//     } else {
+//         sum as f64 / count as f64
+//     }
+// }
+
 pub fn average_positive(values: &[i64]) -> f64 {
-    let mut sum: i64 = 0;
-    let mut count: usize = 0;
-
-    for &value in values {
-        if value > 0 {
-            sum += value;
-            count += 1;
-        }
+    let positives: Vec<i64> = values.iter().copied().filter(|v| *v > 0).collect();
+    if positives.is_empty() {
+        return 0.0;
     }
-
-    if count == 0 {
-        0.0
-    } else {
-        sum as f64 / count as f64
-    }
+    let sum: i64 = positives.iter().sum();
+    sum as f64 / positives.len() as f64
 }
 
 /// Use-after-free: возвращает значение после освобождения бокса.
