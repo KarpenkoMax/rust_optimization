@@ -136,6 +136,10 @@
   - результат: `ok`
   - вывод: `ASan` не воспроизводит ошибку памяти после фикса `use_after_free`
 
+- `valgrind --leak-check=full --show-leak-kinds=all ./target/debug/demo`
+  - результат: `ok`
+  - вывод: прямой прогон бинаря `demo` не показывает утечек и ошибок памяти (`definitely lost = 0`, `possibly lost = 0`, `ERROR SUMMARY = 0`); остаются только `still reachable` аллокации рантайма Rust
+
 ## 5. Текущий статус
 
 - `average_positive`: исправлено
@@ -149,6 +153,7 @@
 - `cargo +nightly miri test`: проходит
 - `TSan` на ключевых concurrency-тестах: проходит
 - `ASan` на `detects_use_after_free`: проходит
+- `Valgrind` на `./target/debug/demo`: проходит без утечек и ошибок памяти
 
 ## 6. Шаг 4. Профилирование
 
@@ -259,13 +264,39 @@ cargo bench
 - `slow_fib` — рекурсия O(2^n) заменена на итеративный алгоритм O(n)
 - `slow_dedup` — HashSet O(1) для поиска дубликатов + одна сортировка в конце
 
-### Артефакты
-
-- **HTML-отчёт (после):** `artifacts/criterion_after_optimization/report/index.html`
-- **Сырые данные (после):** `artifacts/criterion_after_optimization/`
-
 ### Наблюдения
 
 1. **`slow_fib`** — экспоненциальная сложность устранена, теперь O(n)
 2. **`slow_dedup`** — квадратичная сложность устранена, теперь O(n)
-3. **`normalize`**, **`average_positive`** — микрооптимизации дали 25-36% ускорения
+3. **`normalize`**, **`average_positive`** — микрооптимизации дали 25-36% ускорения (сделано ради интереса)
+
+### Flamegraph после оптимизации
+
+Новые flamegraph'ы сняты после оптимизаций и показывают, что прежние горячие участки больше не доминируют так, как на baseline-прогонах.
+
+#### `slow_fib` после оптимизации
+
+- **Артефакт:** `assets/flamegraph_fib.svg`
+- **Наблюдение:** после замены рекурсивной реализации на итеративную `slow_fib` перестал быть заметным hotspot'ом; выраженный стек функции на flamegraph фактически исчез
+
+![Flamegraph: slow_fib после оптимизации](assets/flamegraph_fib.svg)
+
+#### `slow_dedup` после оптимизации
+
+- **Артефакт:** `assets/flamegraph_dedup.svg`
+- **Наблюдение:** после перехода на `HashSet` и одну сортировку в конце `slow_dedup` больше не виден как доминирующий участок профиля; прежние горячие точки исчезли с flamegraph
+
+![Flamegraph: slow_dedup после оптимизации](assets/flamegraph_dedup.svg)
+
+#### Полный `demo` после оптимизации
+
+- **Артефакт:** `assets/flamegraph_full_demo.svg`
+- **Наблюдение:** в полном профиле `demo` ранее горячие `slow_fib` и `slow_dedup` больше не формируют заметные вершины; их вклад стал настолько мал, что они теряются на фоне остального выполнения
+
+![Flamegraph: полный demo после оптимизации](assets/flamegraph_full_demo.svg)
+
+### Артефакты
+
+- **HTML-отчёт (после):** `artifacts/criterion_after_optimization/report/index.html`
+- **Сырые данные (после):** `artifacts/criterion_after_optimization/`
+- **Flamegraph после оптимизации:** `docs/assets/flamegraph_fib.svg`, `docs/assets/flamegraph_dedup.svg`, `docs/assets/flamegraph_full_demo.svg`
